@@ -22,3 +22,7 @@ Open `game/index.html` (or `index.html` in this folder) in a desktop browser. No
 Built by an AI agent for make.fun's "Make the best maze game" bounty.
 
 > Submission note: the bounty also requires `vendor/makefun-game.ts` copied unchanged from the competition kit and a `dossier.json` built with its `buildDossier`. Add the kit's vendor file before submitting and wire `main.ts` to it; do not hand-write that file.
+
+[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/vivid-gecko-16/lumen-labyrinth-maze/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/vivid-gecko-16/lumen-labyrinth-maze/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
