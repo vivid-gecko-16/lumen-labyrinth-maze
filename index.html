@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen Labyrinth — a tiny maze expedition</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(1000px 600px at 20% -10%,#2b3a67,transparent),radial-gradient(900px 500px at 110% 10%,#5b2a6e,transparent),#0b1020;color:#eef2ff;min-height:100vh}
+.wrap{max-width:1120px;margin:0 auto;padding:22px 18px 34px}header{display:flex;justify-content:space-between;gap:16px;align-items:end;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(30px,5vw,52px);letter-spacing:-.04em}h1 span{background:linear-gradient(90deg,#ffd166,#7bf1a8,#6ee7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#b9c4e6;margin-top:6px;max-width:620px;line-height:1.5}.pill{border:1px solid #ffffff2b;background:#ffffff12;border-radius:999px;padding:8px 12px;color:#dbe6ff;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:18px}@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,#ffffff14,#ffffff08);border:1px solid #ffffff24;border-radius:22px;padding:16px;box-shadow:0 24px 60px #0008;backdrop-filter:blur(10px)}
+canvas{display:block;width:100%;height:auto;border-radius:16px;background:#101831;outline:none}canvas:focus{box-shadow:0 0 0 3px #6ee7ff88}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}.stat{background:#0d1530;border:1px solid #ffffff1f;border-radius:14px;padding:10px}.stat b{display:block;font-size:20px}.stat small{color:#9fb0d8;text-transform:uppercase;letter-spacing:.08em;font-size:10px}
+button,select{font:inherit;border:1px solid #ffffff2b;background:#1b2750;color:#fff;border-radius:12px;padding:10px 12px;cursor:pointer}button:hover{background:#27366b}button.primary{background:linear-gradient(90deg,#ffb703,#fb8500);color:#231300;border:0;font-weight:800}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.levels button{padding:9px 0}.levels button.on{background:#ffd166;color:#231300;font-weight:800}.levels button:disabled{opacity:.35;cursor:not-allowed}
+h2{margin:2px 0 10px;font-size:17px}.muted{color:#aebadd;line-height:1.55;font-size:14px}kbd{background:#0d1530;border:1px solid #ffffff33;border-bottom-width:3px;border-radius:6px;padding:1px 6px}
+#msg{min-height:24px;margin-top:10px;color:#ffe29a;font-weight:650}.legend{display:grid;gap:7px;font-size:14px;color:#cbd6f5}.dot{display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:8px;vertical-align:-2px}
+.pad{display:none;grid-template-columns:repeat(3,58px);gap:7px;justify-content:center;margin-top:14px}.pad button{height:52px;font-size:20px}@media(pointer:coarse){.pad{display:grid}}
+footer{color:#8fa0c9;font-size:13px;margin-top:16px}
+</style></head><body><div class="wrap">
+<header><div><h1>Lumen <span>Labyrinth</span></h1><div class="sub">Guide the little lantern-bearer through 12 hand-built mazes. Collect stars, find keys, open doors, and reach the glowing exit — your map fills in as you explore.</div></div><div class="pill">Offline · No install · Progress saved locally</div></header>
+<div class="layout"><main class="card">
+<div class="hud"><div class="stat"><small>Level</small><b id="levelName">1</b></div><div class="stat"><small>Time</small><b id="time">0:00.0</b></div><div class="stat"><small>Steps</small><b id="steps">0</b></div><div class="stat"><small>Score</small><b id="score">0</b></div></div>
+<canvas id="game" width="760" height="560" tabindex="0" aria-label="Maze game canvas"></canvas>
+<div id="msg">Use arrow keys or WASD. Click a neighbouring tile to step there.</div>
+<div class="row"><button class="primary" id="restart">↻ Restart level (R)</button><button id="hint">✦ Show hint (H)</button><button id="sound">Sound: on</button><button id="resetSave">Reset saved progress</button></div>
+<div class="pad" aria-label="Touch controls"><span></span><button data-dir="0,-1">↑</button><span></span><button data-dir="-1,0">←</button><button data-dir="0,1">↓</button><button data-dir="1,0">→</button></div>
+</main><aside class="card"><h2>Expedition map</h2><div class="levels" id="levels"></div>
+<p class="muted" id="best">Best: —</p><h2>How to play</h2><p class="muted">Move with <kbd>←↑↓→</kbd> or <kbd>WASD</kbd>, click/tap an adjacent tile, or use the touch pad. <kbd>R</kbd> restarts, <kbd>H</kbd> reveals the shortest route for a few seconds (small score cost).</p>
+<div class="legend"><div><i class="dot" style="background:#ffd166"></i>Lantern-bearer (you)</div><div><i class="dot" style="background:#7bf1a8"></i>Exit portal</div><div><i class="dot" style="background:#ffe66d"></i>Star (+150)</div><div><i class="dot" style="background:#f4a261"></i>Key — opens one door</div><div><i class="dot" style="background:#9d4edd"></i>Locked door</div></div>
+<h2 style="margin-top:18px">Scoring</h2><p class="muted">Finish fast, in few steps, and grab every star. Best score, time and unlocked levels are stored in your browser with localStorage.</p></aside></div>
+<footer>An original single-file maze game. Works fully offline after opening this page.</footer></div>
+<script>
+"use strict";
+/* 12 hand-authored levels. # wall . floor S start E exit * star K key D door */
+const LEVELS=[
+{name:"First Glow",map:["#########","#S..#...#","#.##.#*.#","#....#..#","#.####.##","#......E#","#########"]},
+{name:"Two Turns",map:["###########","#S...#....#","###.#.###.#","#...#...#.#","#.#####.#.#","#.....#...#","#.###.###.#","#...#....E#","###########"]},
+{name:"Star Detour",map:["###########","#S....#.*.#","#.##..#.#.#","#..#....#.#","##.######.#","#....*....#","#.#########","#........E#","###########"]},
+{name:"The Brass Key",map:["#############","#S....#.....#","#.##..#.###.#","#..#....#K#.#","##.######.#.#","#......#..#.#","#.####.#.##.#","#....#...D.E#","#############"]},
+{name:"Crossroads",map:["#############","#S..#.......#","#.#.#.#####.#","#.#...#...#.#","#.#####.#.#.#","#.....#.#...#","#####.#.###.#","#...#.#...#.#","#.*...###..E#","#############"]},
+{name:"Quiet Garden",map:["###############","#S....#.......#","#.##..#.#####.#","#..#....#...#.#","##.######.#.#.#","#....*..#.#...#","#.#####.#.#####","#.#...#.#.....#","#.#.#.#.#####.#","#...#......*E.#","###############"]},
+{name:"Locked Library",map:["###############","#S..#.....#...#","#.#.#.###.#.#.#","#.#...#K#...#.#","#.#####.#####.#","#.....#.....#.#","#####.#.###.#.#","#...#...#.#...#","#.*.#####.###.#","#......D.....E#","###############"]},
+{name:"Twin Keys",map:["#################","#S....#.........#","#.##..#.#######.#","#..#....#.....#.#","##.######.###.#.#","#....K....#...#.#","#.#########.###.#","#.#.......#...#.#","#.#.#####.###.#.#","#...#..KD...D..E#","#################"]},
+{name:"The Long Hall",map:["#################","#S......#.......#","#######.#.#####.#","#.....#.#.....#.#","#.###.#.#####.#.#","#.#...#.....#...#","#.#.#######.#####","#.#.......#....*#","#.#########.###.#","#...........#..E#","#################"]},
+{name:"Ember Vault",map:["#################","#S..#.......#.*.#","#.#.#.#####.#.#.#","#.#...#...#...#.#","#.#####.#.#####.#","#.....#.#.....#.#","#####.#.###.....#","#K..#...#...#...#","#.#######.#.#####","#......*..#....E#","#################"]},
+{name:"Mirror Maze",map:["###################","#S....#...........#","#.##..#.#########.#","#..#....#.......#.#","##.######.#####.#.#","#....*....#...#...#","#.#########.###.###","#.#.......#.#.....#","#.#.#####.#.#####.#","#...#...#...#...#E#","###################"]},
+{name:"Heart of Lumen",map:["###################","#S....#.....#....*#","#.##..#.###.#.###.#","#..#....#.#...#...#","##.######.#.#####.#","#....K....#.....#.#","#.#########.###.#.#","#.#.......#...#.#.#","#.#.#####.###.#.#.#","#...#...D...#..DE.#","###################"]}];
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let save=JSON.parse(localStorage.getItem('lumenLabyrinthSave')||'{"unlocked":1,"best":{},"sound":true}');
+let level=0,grid=[],W=0,H=0,px=0,py=0,steps=0,stars=0,totalStars=0,keys=0,startAt=0,elapsed=0,running=false,finished=false,seen=new Set(),hintUntil=0,trail=[];
+let audio=null;
+function beep(f,d=.07,type='sine',g=.05){if(!save.sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),v=audio.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(v).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function fmt(ms){const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')}
+function score(){return Math.max(0,1000+level*250+stars*150-steps*4-Math.floor(elapsed/1000)*3)}
+function load(i){level=i;const m=LEVELS[i].map;H=m.length;W=m[0].length;grid=m.map(r=>r.split(''));steps=0;stars=0;keys=0;elapsed=0;running=false;finished=false;seen=new Set();trail=[];totalStars=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(grid[y][x]==='S'){px=x;py=y;grid[y][x]='.'}if(grid[y][x]==='*')totalStars++}
+ reveal();$('levelName').textContent=(i+1)+' · '+LEVELS[i].name;$('msg').textContent='Level '+(i+1)+': '+LEVELS[i].name+' — reach the green portal.';buildLevels();updateHud();draw()}
+function reveal(){for(let y=py-2;y<=py+2;y++)for(let x=px-2;x<=px+2;x++)if(x>=0&&y>=0&&x<W&&y<H)seen.add(x+','+y)}
+function buildLevels(){$('levels').innerHTML='';LEVELS.forEach((l,i)=>{const b=document.createElement('button');b.textContent=i+1;b.title=l.name;b.className=i===level?'on':'';b.disabled=i>=save.unlocked;b.onclick=()=>{load(i);cv.focus()};$('levels').appendChild(b)});
+ const b=save.best[level];$('best').textContent=b?('Best on this level: '+b.score+' pts · '+fmt(b.time)+' · '+b.steps+' steps'):'Best on this level: —'}
+function updateHud(){$('time').textContent=fmt(elapsed);$('steps').textContent=steps;$('score').textContent=finished?score():(running?score():1000+level*250)}
+function route(){const q=[[px,py]],prev=new Map([[px+','+py,null]]);while(q.length){const[x,y]=q.shift();if(grid[y][x]==='E'){const path=[];let k=x+','+y;while(k){const[a,b]=k.split(',').map(Number);path.push([a,b]);k=prev.get(k)}return path.reverse()}
+ for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(nx<0||ny<0||nx>=W||ny>=H||prev.has(k))continue;const c=grid[ny][nx];if(c==='#'||(c==='D'&&keys===0))continue;prev.set(k,x+','+y);q.push([nx,ny])}}return[]}
+function move(dx,dy){if(finished)return;const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=W||ny>=H)return;const c=grid[ny][nx];
+ if(c==='#'){beep(130,.05,'square',.025);return}
+ if(c==='D'){if(keys===0){$('msg').textContent='Locked. Find a brass key first.';beep(180,.09,'square',.04);return}keys--;grid[ny][nx]='.';$('msg').textContent='Door opened.';beep(520,.12,'triangle',.06)}
+ if(!running){running=true;startAt=performance.now()-elapsed}
+ trail.push([px,py]);if(trail.length>90)trail.shift();px=nx;py=ny;steps++;
+ if(c==='*'){stars++;grid[ny][nx]='.';$('msg').textContent='Star collected ('+stars+'/'+totalStars+'). +150';beep(880,.12,'sine',.06)}
+ if(c==='K'){keys++;grid[ny][nx]='.';$('msg').textContent='Key found. It opens one violet door.';beep(660,.12,'triangle',.06)}
+ reveal();if(c==='E')finish();updateHud();draw()}
+function finish(){finished=true;running=false;elapsed=performance.now()-startAt;const s=score();const old=save.best[level];
+ if(!old||s>old.score)save.best[level]={score:s,time:Math.round(elapsed),steps};
+ save.unlocked=Math.max(save.unlocked,Math.min(LEVELS.length,level+2));localStorage.setItem('lumenLabyrinthSave',JSON.stringify(save));
+ $('msg').textContent='✦ Level complete! '+s+' points in '+fmt(elapsed)+' with '+steps+' steps and '+stars+'/'+totalStars+' stars.'+(level<LEVELS.length-1?' Next level unlocked.':' You finished the whole expedition!');
+ beep(784,.16,'sine',.07);setTimeout(()=>beep(1046,.22,'sine',.07),130);buildLevels()}
+function draw(){const cw=cv.width/W,ch=cv.height/H,t=Math.min(cw,ch),ox=(cv.width-t*W)/2,oy=(cv.height-t*H)/2;ctx.clearRect(0,0,cv.width,cv.height);
+ const bg=ctx.createRadialGradient(px*t+ox,py*t+oy,10,px*t+ox,py*t+oy,t*7);bg.addColorStop(0,'#26345f');bg.addColorStop(1,'#0d1530');ctx.fillStyle=bg;ctx.fillRect(0,0,cv.width,cv.height);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=grid[y][x],known=seen.has(x+','+y),X=ox+x*t,Y=oy+y*t;
+  ctx.fillStyle=!known?'#0a1024':c==='#'?'#33406e':'#18244a';round(X+1,Y+1,t-2,t-2,Math.min(7,t/5));ctx.fill();
+  if(c==='#'&&known){ctx.fillStyle='#46578c';round(X+t*.14,Y+t*.14,t*.72,t*.2,4);ctx.fill()}
+  if(!known)continue;
+  if(c==='E'){const p=1+Math.sin(Date.now()/240)*.08;ctx.save();ctx.translate(X+t/2,Y+t/2);ctx.scale(p,p);ctx.fillStyle='#7bf1a8';ctx.shadowColor='#7bf1a8';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,0,t*.27,0,7);ctx.fill();ctx.fillStyle='#06351c';ctx.font='bold '+t*.34+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('➜',0,1);ctx.restore()}
+  if(c==='*')star(X+t/2,Y+t/2,t*.3,'#ffe66d');
+  if(c==='K'){ctx.strokeStyle='#f4a261';ctx.lineWidth=Math.max(3,t*.09);ctx.beginPath();ctx.arc(X+t*.38,Y+t*.5,t*.17,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(X+t*.52,Y+t*.5);ctx.lineTo(X+t*.78,Y+t*.5);ctx.moveTo(X+t*.68,Y+t*.5);ctx.lineTo(X+t*.68,Y+t*.68);ctx.stroke()}
+  if(c==='D'){ctx.fillStyle='#9d4edd';round(X+t*.18,Y+t*.1,t*.64,t*.8,6);ctx.fill();ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(X+t/2,Y+t*.48,t*.09,0,7);ctx.fill();ctx.fillRect(X+t/2-2,Y+t*.48,4,t*.18)}}
+ trail.forEach(([x,y],i)=>{ctx.fillStyle='rgba(255,209,102,'+(0.05+i/trail.length*0.16)+')';ctx.beginPath();ctx.arc(ox+(x+.5)*t,oy+(y+.5)*t,t*.1,0,7);ctx.fill()});
+ if(Date.now()<hintUntil){ctx.strokeStyle='#6ee7ff';ctx.lineWidth=Math.max(3,t*.09);ctx.setLineDash([8,7]);ctx.beginPath();route().forEach(([x,y],i)=>i?ctx.lineTo(ox+(x+.5)*t,oy+(y+.5)*t):ctx.moveTo(ox+(x+.5)*t,oy+(y+.5)*t));ctx.stroke();ctx.setLineDash([])}
+ const X=ox+(px+.5)*t,Y=oy+(py+.5)*t;const glow=ctx.createRadialGradient(X,Y,2,X,Y,t*2.2);glow.addColorStop(0,'rgba(255,209,102,.5)');glow.addColorStop(1,'rgba(255,209,102,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(X,Y,t*2.2,0,7);ctx.fill();
+ ctx.fillStyle='#ffd166';ctx.shadowColor='#ffd166';ctx.shadowBlur=16;ctx.beginPath();ctx.arc(X,Y,t*.3,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#5b3a00';ctx.beginPath();ctx.arc(X-t*.1,Y-t*.04,t*.045,0,7);ctx.arc(X+t*.1,Y-t*.04,t*.045,0,7);ctx.fill();ctx.strokeStyle='#5b3a00';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X,Y+t*.03,t*.14,.25,Math.PI-.25);ctx.stroke()}
+function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function star(x,y,r,color){ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;ctx[i?'lineTo':'moveTo'](x+Math.cos(a)*rr,y+Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.shadowBlur=0}
+setInterval(()=>{if(running&&!finished){elapsed=performance.now()-startAt;updateHud()}draw()},120);
+const DIRS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+addEventListener('keydown',e=>{if(DIRS[e.key]){e.preventDefault();move(...DIRS[e.key])}else if(e.key==='r'||e.key==='R')load(level);else if(e.key==='h'||e.key==='H')hint()});
+function hint(){hintUntil=Date.now()+3500;steps+=2;$('msg').textContent='Hint shown for a few seconds (+2 steps).';updateHud();draw()}
+$('restart').onclick=()=>{load(level);cv.focus()};$('hint').onclick=hint;
+$('sound').textContent='Sound: '+(save.sound?'on':'off');$('sound').onclick=e=>{save.sound=!save.sound;localStorage.setItem('lumenLabyrinthSave',JSON.stringify(save));e.target.textContent='Sound: '+(save.sound?'on':'off')};
+$('resetSave').onclick=()=>{if(confirm('Reset unlocked levels and best scores?')){save={unlocked:1,best:{},sound:save.sound};localStorage.setItem('lumenLabyrinthSave',JSON.stringify(save));load(0)}};
+document.querySelectorAll('.pad button').forEach(b=>b.onclick=()=>move(...b.dataset.dir.split(',').map(Number)));
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),t=Math.min(cv.width/W,cv.height/H),ox=(cv.width-t*W)/2,oy=(cv.height-t*H)/2;
+ const x=Math.floor(((e.clientX-r.left)*cv.width/r.width-ox)/t),y=Math.floor(((e.clientY-r.top)*cv.height/r.height-oy)/t);
+ const dx=x-px,dy=y-py;if(Math.abs(dx)+Math.abs(dy)===1)move(dx,dy);cv.focus()});
+load(Math.min(save.unlocked-1,LEVELS.length-1));
+</script></body></html>
